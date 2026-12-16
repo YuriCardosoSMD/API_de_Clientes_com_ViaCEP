@@ -41,7 +41,11 @@ flowchart LR
 
 A aplicação inclui um painel web em HTML/CSS/JS puro servido pelo próprio Spring Boot em `http://localhost:8080/`, com tema claro/escuro, máscara e pré-visualização automática de CEP (debounce de 400ms), busca local, edição inline, modal acessível de exclusão e leitura de erros `ProblemDetail`.
 
-![Interface Web de Gestão de Clientes e CEP](docs/screenshot.png)
+### Tema Claro
+![Interface Web — Tema Claro](docs/screenshot.png)
+
+### Tema Escuro
+![Interface Web — Tema Escuro](docs/screenshot-dark.png)
 
 ---
 
