@@ -1,12 +1,14 @@
 package one.digitalinnovation.gof.model;
 
-import javax.persistence.Entity;
-import javax.persistence.Id;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
 
 @Entity
 public class Endereco {
 
 	@Id
+	@Column(length = 8)
 	private String cep;
 	private String logradouro;
 	private String complemento;

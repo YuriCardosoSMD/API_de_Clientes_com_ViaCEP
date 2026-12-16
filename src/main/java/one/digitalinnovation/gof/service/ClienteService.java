@@ -1,16 +1,19 @@
 package one.digitalinnovation.gof.service;
 
-import one.digitalinnovation.gof.model.Cliente;
+import java.util.List;
+
+import one.digitalinnovation.gof.dto.ClienteRequest;
+import one.digitalinnovation.gof.dto.ClienteResponse;
 
 public interface ClienteService {
 
-	Iterable<Cliente> buscarTodos();
+	List<ClienteResponse> buscarTodos();
 
-	Cliente buscarPorId(Long id);
+	ClienteResponse buscarPorId(Long id);
 
-	void inserir(Cliente cliente);
+	ClienteResponse inserir(ClienteRequest request);
 
-	void atualizar(Long id, Cliente cliente);
+	ClienteResponse atualizar(Long id, ClienteRequest request);
 
 	void deletar(Long id);
 }

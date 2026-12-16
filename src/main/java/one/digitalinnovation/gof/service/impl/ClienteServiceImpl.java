@@ -1,72 +1,84 @@
 package one.digitalinnovation.gof.service.impl;
 
-import java.util.Optional;
+import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
+import one.digitalinnovation.gof.dto.ClienteRequest;
+import one.digitalinnovation.gof.dto.ClienteResponse;
+import one.digitalinnovation.gof.exception.ClienteNotFoundException;
 import one.digitalinnovation.gof.model.Cliente;
-import one.digitalinnovation.gof.model.ClienteRepository;
 import one.digitalinnovation.gof.model.Endereco;
-import one.digitalinnovation.gof.model.EnderecoRepository;
+import one.digitalinnovation.gof.repository.ClienteRepository;
 import one.digitalinnovation.gof.service.ClienteService;
-import one.digitalinnovation.gof.service.ViaCepService;
+import one.digitalinnovation.gof.service.EnderecoResolver;
 
 @Service
 public class ClienteServiceImpl implements ClienteService {
 
-	// Singleton: Injetar os componentes do Spring com @Autowired.
-	@Autowired
-	private ClienteRepository clienteRepository;
-	@Autowired
-	private EnderecoRepository enderecoRepository;
-	@Autowired
-	private ViaCepService viaCepService;
-	
-	// Strategy: Implementar os métodos definidos na interface.
-	// Facade: Abstrair integrações com subsistemas, provendo uma interface simples.
+	private final ClienteRepository clienteRepository;
+	private final EnderecoResolver enderecoResolver;
+	private final TransactionOperations transactionOperations;
 
-	@Override
-	public Iterable<Cliente> buscarTodos() {
-		return clienteRepository.findAll();
+	public ClienteServiceImpl(
+			ClienteRepository clienteRepository,
+			EnderecoResolver enderecoResolver,
+			TransactionOperations transactionOperations) {
+		this.clienteRepository = clienteRepository;
+		this.enderecoResolver = enderecoResolver;
+		this.transactionOperations = transactionOperations;
 	}
 
 	@Override
-	public Cliente buscarPorId(Long id) {
-		Optional<Cliente> cliente = clienteRepository.findById(id);
-		return cliente.orElse(null);
+	@Transactional(readOnly = true)
+	public List<ClienteResponse> buscarTodos() {
+		return clienteRepository.findAll().stream()
+				.map(ClienteResponse::from)
+				.toList();
 	}
 
 	@Override
-	public void inserir(Cliente cliente) {
-		salvarClienteComCep(cliente);
+	@Transactional(readOnly = true)
+	public ClienteResponse buscarPorId(Long id) {
+		Cliente cliente = clienteRepository.findById(id)
+				.orElseThrow(() -> new ClienteNotFoundException(id));
+		return ClienteResponse.from(cliente);
 	}
 
 	@Override
-	public void atualizar(Long id, Cliente cliente) {
-		Optional<Cliente> clienteBd = clienteRepository.findById(id);
-		if (clienteBd.isPresent()) {
-			cliente.setId(id);
-			salvarClienteComCep(cliente);
-		}
-	}
-
-	@Override
-	public void deletar(Long id) {
-		clienteRepository.deleteById(id);
-	}
-
-	private void salvarClienteComCep(Cliente cliente) {
-		// Verifica se o Endereco do Cliente já existe (pelo CEP).
-		String cep = cliente.getEndereco().getCep();
-		Endereco endereco = enderecoRepository.findById(cep).orElseGet(() -> {
-			// Caso não exista, integra com o ViaCEP e persiste o retorno.
-			Endereco novoEndereco = viaCepService.consultarCep(cep);
-			enderecoRepository.save(novoEndereco);
-			return novoEndereco;
+	public ClienteResponse inserir(ClienteRequest request) {
+		Endereco endereco = enderecoResolver.resolver(request.cep());
+		return transactionOperations.execute(status -> {
+			Cliente cliente = new Cliente();
+			cliente.setNome(request.nome().trim());
+			cliente.setEndereco(endereco);
+			return ClienteResponse.from(clienteRepository.save(cliente));
 		});
-		cliente.setEndereco(endereco);
-		// Insere Cliente, vinculando o Endereco (novo ou existente).
-		clienteRepository.save(cliente);
+	}
+
+	@Override
+	public ClienteResponse atualizar(Long id, ClienteRequest request) {
+		if (!clienteRepository.existsById(id)) {
+			throw new ClienteNotFoundException(id);
+		}
+		Endereco endereco = enderecoResolver.resolver(request.cep());
+		return transactionOperations.execute(status -> {
+			Cliente cliente = clienteRepository.findById(id)
+					.orElseThrow(() -> new ClienteNotFoundException(id));
+			cliente.setNome(request.nome().trim());
+			cliente.setEndereco(endereco);
+			return ClienteResponse.from(clienteRepository.save(cliente));
+		});
+	}
+
+	@Override
+	@Transactional
+	public void deletar(Long id) {
+		if (!clienteRepository.existsById(id)) {
+			throw new ClienteNotFoundException(id);
+		}
+		clienteRepository.deleteById(id);
 	}
 }
